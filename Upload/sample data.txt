@@ -1,0 +1,121 @@
+SET search_path = disease_oltp;
+
+------------------------------------------------------------
+-- 1. Disease Type
+------------------------------------------------------------
+INSERT INTO disease_type (disease_type_code, disease_type_description, exclusions_other_note_text)
+VALUES 
+('VIR01', 'Viral Infection', 'Exclude non-communicable viral anomalies'),
+('BAC01', 'Bacterial Infection', 'Exclude environmental non-infectious bacteria'),
+('PAR01', 'Parasitic Disease', NULL),
+('GEN01', 'Genetic Disorder', 'Inherited conditions only');
+
+------------------------------------------------------------
+-- 2. Disease
+------------------------------------------------------------
+INSERT INTO disease (disease_name, intensity_level_qty, disease_type_cd, source_disease_cd)
+VALUES
+('Influenza', 2, 'VIR01', NULL),
+('COVID-19', 3, 'VIR01', NULL),
+('Tuberculosis', 4, 'BAC01', NULL),
+('Malaria', 3, 'PAR01', NULL),
+('Sickle Cell Disease', 5, 'GEN01', NULL);
+
+------------------------------------------------------------
+-- 3. Location
+------------------------------------------------------------
+INSERT INTO location (city_name, state_province_name, country_name, developing_flag, wealth_rank_number)
+VALUES
+('New York', 'NY', 'USA', 'N', 9),
+('Los Angeles', 'CA', 'USA', 'N', 8),
+('Harare', NULL, 'Zimbabwe', 'Y', 3),
+('Lagos', NULL, 'Nigeria', 'Y', 2),
+('Tokyo', NULL, 'Japan', 'N', 10);
+
+------------------------------------------------------------
+-- 4. Race
+------------------------------------------------------------
+INSERT INTO race (race_code, race_description)
+VALUES
+('R001', 'African'),
+('R002', 'Asian'),
+('R003', 'European'),
+('R004', 'Hispanic'),
+('R005', 'Middle Eastern');
+
+------------------------------------------------------------
+-- 5. Person
+------------------------------------------------------------
+INSERT INTO person (last_name, first_name, gender, primary_location_id, race_cd)
+VALUES
+('Smith', 'John', 'M', 1, 'R003'),
+('Chen', 'Li', 'F', 5, 'R002'),
+('Dube', 'Simba', 'M', 3, 'R001'),
+('Garcia', 'Maria', 'F', 2, 'R004'),
+('Omar', 'Hassan', 'M', 4, 'R005');
+
+------------------------------------------------------------
+-- 6. Medicine
+------------------------------------------------------------
+INSERT INTO medicine (standard_industry_number, name, company, active_ingredient_name)
+VALUES
+('SIN-001', 'Paracetamol', 'HealthCorp', 'Acetaminophen'),
+('SIN-002', 'Remdesivir', 'BioPharma', 'GS-5734'),
+('SIN-003', 'Isoniazid', 'GlobalMeds', 'Hydrazide'),
+('SIN-004', 'Artemisinin', 'MedicAfrica', 'Artemisinin'),
+('SIN-005', 'Hydroxyurea', 'GeneWell', 'Hydroxycarbamide');
+
+------------------------------------------------------------
+-- 7. Diseased Patient
+------------------------------------------------------------
+INSERT INTO diseased_patient (person_id, disease_id, severity_value, start_date, end_date)
+VALUES
+(1, 1, 2, '2024-01-10', '2024-01-20'),
+(2, 2, 3, '2024-03-01', NULL),
+(3, 4, 4, '2024-02-15', NULL),
+(4, 1, 1, '2024-01-05', '2024-01-12'),
+(5, 3, 3, '2024-04-12', NULL);
+
+------------------------------------------------------------
+-- 8. Treatment
+------------------------------------------------------------
+INSERT INTO treatment (medicine_id, disease_id, treatment_details, treatment_start_date, treatment_end_date)
+VALUES
+(1, 1, 'Fever reduction and pain management', '2024-01-10', '2024-01-15'),
+(2, 2, 'Antiviral treatment', '2024-03-02', '2024-03-20'),
+(3, 3, 'First-line TB therapy', '2024-04-12', NULL),
+(4, 4, 'Anti-malarial regimen', '2024-02-16', '2024-02-22'),
+(5, 5, 'Genetic disorder management therapy', '2024-05-01', NULL);
+
+------------------------------------------------------------
+-- 9. Indication
+------------------------------------------------------------
+INSERT INTO indication (medicine_id, disease_id, indication_date, effectiveness_percent)
+VALUES
+(1, 1, '2020-01-01', 70),
+(2, 2, '2021-05-10', 85),
+(3, 3, '2018-07-15', 90),
+(4, 4, '2019-06-10', 88),
+(5, 5, '2017-09-20', 60);
+
+------------------------------------------------------------
+-- 10. Race Disease Propensity
+------------------------------------------------------------
+INSERT INTO race_disease_propensity (race_code, disease_id, propensity_value)
+VALUES
+('R001', 4, 80),  -- Malaria propensity African
+('R002', 2, 40),  -- COVID tendency Asian
+('R003', 1, 30),  -- Influenza European
+('R004', 1, 35),
+('R005', 3, 50);  -- TB propensity Middle Eastern
+
+------------------------------------------------------------
+-- 11. Optional Public.tb Sample Data
+------------------------------------------------------------
+INSERT INTO public.tb (country, year, sex, child, adult, elderly)
+VALUES
+('USA', 2019, 'M', 10, 100, 20),
+('USA', 2019, 'F', 8, 90, 18),
+('Zimbabwe', 2019, 'M', 50, 300, 40),
+('Zimbabwe', 2019, 'F', 45, 280, 35),
+('Japan', 2019, 'M', 5, 40, 10);

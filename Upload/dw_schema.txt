@@ -1,0 +1,172 @@
+CREATE SCHEMA IF NOT EXISTS disease_dw;
+
+SET search_path = disease_dw;
+
+------------------------------------------------------------------
+-- Dimension: Date
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_date (
+    date_key            INT PRIMARY KEY,   -- yyyymmdd
+    full_date           DATE        NOT NULL,
+    year                INT         NOT NULL,
+    month               INT         NOT NULL,
+    day                 INT         NOT NULL,
+    month_name          VARCHAR(20) NOT NULL,
+    day_of_week         INT         NOT NULL,
+    day_of_week_name    VARCHAR(20) NOT NULL
+);
+
+------------------------------------------------------------------
+-- Dimension: Disease (SCD Type 2)
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_disease (
+    disease_key          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    disease_id_oltp      INT NOT NULL,          -- from disease_oltp.disease
+    disease_name         VARCHAR(100) NOT NULL,
+    disease_type_code    CHAR(5) NOT NULL,
+    disease_type_desc    VARCHAR(1000) NOT NULL,
+    intensity_level_qty  INT NOT NULL,
+
+    -- SCD Type 2 fields
+    valid_from           DATE NOT NULL DEFAULT CURRENT_DATE,
+    valid_to             DATE,
+    is_current           BOOLEAN DEFAULT TRUE
+);
+
+------------------------------------------------------------------
+-- Dimension: Race
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_race (
+    race_key            INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    race_code           CHAR(5) NOT NULL,
+    race_description    VARCHAR(100) NOT NULL
+);
+
+------------------------------------------------------------------
+-- Dimension: Location
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_location (
+    location_key         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    location_id_oltp     INT NOT NULL,
+    city_name            VARCHAR(100) NOT NULL,
+    state_province_name  VARCHAR(100),
+    country_name         VARCHAR(100) NOT NULL,
+    developing_flag      CHAR(1) NOT NULL,
+    wealth_rank_number   INT NOT NULL
+);
+
+------------------------------------------------------------------
+-- Dimension: Patient (Person)
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_patient (
+    patient_key        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    person_id_oltp     INT          NOT NULL,
+    first_name         VARCHAR(50),
+    last_name          VARCHAR(50)  NOT NULL,
+    gender             CHAR(1)      NOT NULL,
+    
+    race_key           INT          NOT NULL,
+    location_key       INT          NOT NULL,
+
+    CONSTRAINT fk_dim_patient_race
+        FOREIGN KEY (race_key) REFERENCES dim_race (race_key),
+
+    CONSTRAINT fk_dim_patient_location
+        FOREIGN KEY (location_key) REFERENCES dim_location (location_key)
+);
+
+------------------------------------------------------------------
+-- Dimension: Medicine
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_medicine (
+    medicine_key            INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    medicine_id_oltp        INT NOT NULL,
+    standard_industry_number VARCHAR(25),
+    name                    VARCHAR(250) NOT NULL,
+    company                 VARCHAR(150),
+    active_ingredient_name  VARCHAR(150)
+);
+
+------------------------------------------------------------------
+-- Fact: Disease Episode
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fact_disease_episode (
+    disease_episode_key  INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    patient_key          INT NOT NULL,
+    disease_key          INT NOT NULL,
+    race_key             INT NOT NULL,
+    location_key         INT NOT NULL,
+
+    diagnosis_date_key   INT NOT NULL,
+    recovery_date_key    INT,
+
+    severity_value       INT NOT NULL,
+
+    CONSTRAINT fk_fact_de_patient
+        FOREIGN KEY (patient_key) REFERENCES dim_patient (patient_key),
+
+    CONSTRAINT fk_fact_de_disease
+        FOREIGN KEY (disease_key) REFERENCES dim_disease (disease_key),
+
+    CONSTRAINT fk_fact_de_race
+        FOREIGN KEY (race_key) REFERENCES dim_race (race_key),
+
+    CONSTRAINT fk_fact_de_location
+        FOREIGN KEY (location_key) REFERENCES dim_location (location_key),
+
+    CONSTRAINT fk_fact_de_diag_date
+        FOREIGN KEY (diagnosis_date_key) REFERENCES dim_date (date_key),
+
+    CONSTRAINT fk_fact_de_recovery_date
+        FOREIGN KEY (recovery_date_key) REFERENCES dim_date (date_key)
+);
+
+------------------------------------------------------------------
+-- Fact: Treatment Effectiveness
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fact_treatment_effectiveness (
+    treatment_key           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    disease_key             INT NOT NULL,
+    medicine_key            INT NOT NULL,
+    indication_date_key     INT NOT NULL,
+    effectiveness_percent   DOUBLE PRECISION,
+
+    CONSTRAINT fk_fact_te_disease
+        FOREIGN KEY (disease_key) REFERENCES dim_disease (disease_key),
+
+    CONSTRAINT fk_fact_te_medicine
+        FOREIGN KEY (medicine_key) REFERENCES dim_medicine (medicine_key),
+
+    CONSTRAINT fk_fact_te_date
+        FOREIGN KEY (indication_date_key) REFERENCES dim_date (date_key)
+);
+
+------------------------------------------------------------------
+-- Fact: Race Disease Propensity
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fact_race_disease_propensity (
+    race_disease_propensity_key INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    race_key        INT NOT NULL,
+    disease_key     INT NOT NULL,
+    propensity_value INT NOT NULL,
+
+    CONSTRAINT fk_fact_rdp_race
+        FOREIGN KEY (race_key) REFERENCES dim_race (race_key),
+
+    CONSTRAINT fk_fact_rdp_disease
+        FOREIGN KEY (disease_key) REFERENCES dim_disease (disease_key)
+);
+
+------------------------------------------------------------------
+-- Optional Fact: TB Cases from public.tb
+------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fact_tb_cases (
+    tb_cases_key INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    country      VARCHAR NOT NULL,
+    year         INT NOT NULL,
+    sex          VARCHAR NOT NULL,
+    child_cases  INT,
+    adult_cases  INT,
+    elderly_cases INT
+);

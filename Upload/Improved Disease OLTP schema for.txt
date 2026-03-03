@@ -1,0 +1,161 @@
+-- Improved Disease OLTP schema for PostgreSQL
+-- Including enhancements based on analysis
+
+CREATE SCHEMA IF NOT EXISTS disease_oltp;
+
+SET search_path = disease_oltp;
+
+-- 1. Disease Type
+CREATE TABLE IF NOT EXISTS disease_type (
+    disease_type_code        CHAR(5)        PRIMARY KEY,
+    disease_type_description VARCHAR(1000)  NOT NULL UNIQUE,  -- Unique constraint added
+    exclusions_other_note_text VARCHAR(2000)
+);
+
+-- 2. Disease
+CREATE TABLE IF NOT EXISTS disease (
+    disease_id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    disease_name        VARCHAR(100)  NOT NULL UNIQUE,  -- Unique constraint to avoid duplicates
+    intensity_level_qty INT           DEFAULT 1,
+    disease_type_cd     CHAR(5)       NOT NULL,
+    source_disease_cd   INT,
+
+    CONSTRAINT fk_disease_type_disease
+        FOREIGN KEY (disease_type_cd)
+        REFERENCES disease_type (disease_type_code)
+        ON DELETE CASCADE, -- Cascade delete for related records
+    CONSTRAINT fk_disease_disease
+        FOREIGN KEY (source_disease_cd)
+        REFERENCES disease (disease_id)
+);
+
+-- 3. Location
+CREATE TABLE IF NOT EXISTS location (
+    location_id        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    city_name          VARCHAR(100)  NOT NULL,
+    state_province_name VARCHAR(100),
+    country_name       VARCHAR(100)  NOT NULL,
+    developing_flag    CHAR(1)       NOT NULL CHECK (developing_flag IN ('Y', 'N')),  -- Constraint for developing flag
+    wealth_rank_number  INT           NOT NULL
+);
+
+-- 4. Race
+CREATE TABLE IF NOT EXISTS race (
+    race_code        CHAR(5)       PRIMARY KEY,
+    race_description VARCHAR(100)  NOT NULL
+);
+
+-- 5. Person
+CREATE TABLE IF NOT EXISTS person (
+    person_id           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    last_name           VARCHAR(50)  NOT NULL,
+    first_name          VARCHAR(50),
+    gender              CHAR(1)      NOT NULL CHECK (gender IN ('M', 'F')),  -- Constraint for gender
+    primary_location_id INT,
+    race_cd             CHAR(5)      NOT NULL,
+
+    CONSTRAINT fk_location_person
+        FOREIGN KEY (primary_location_id)
+        REFERENCES location (location_id)
+        ON DELETE SET NULL,  -- Set to NULL if location is deleted
+    CONSTRAINT fk_race_person
+        FOREIGN KEY (race_cd)
+        REFERENCES race (race_code)
+);
+
+-- 6. Medicine
+CREATE TABLE IF NOT EXISTS medicine (
+    medicine_id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    standard_industry_number VARCHAR(25),
+    name                    VARCHAR(250) NOT NULL UNIQUE,  -- Unique constraint on medicine name
+    company                 VARCHAR(150),
+    active_ingredient_name  VARCHAR(150)
+);
+
+-- 7. Diseased Patient
+CREATE TABLE IF NOT EXISTS diseased_patient (
+    person_id      INT       NOT NULL,
+    disease_id     INT       NOT NULL,
+    severity_value INT       DEFAULT 1,
+    start_date     DATE      NOT NULL,
+    end_date       DATE,
+
+    CONSTRAINT pk_diseased_patient_person_disease
+        PRIMARY KEY (person_id, disease_id),
+    CONSTRAINT uq_diseased_patient_person
+        UNIQUE (person_id, disease_id),  -- Ensuring unique records for person and disease pair
+    CONSTRAINT fk_disease_diseased_patient
+        FOREIGN KEY (disease_id)
+        REFERENCES disease (disease_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_person_diseased_patient
+        FOREIGN KEY (person_id)
+        REFERENCES person (person_id)
+        ON DELETE CASCADE
+);
+
+-- 8. Treatment Table
+CREATE TABLE IF NOT EXISTS treatment (
+    treatment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    medicine_id  INT NOT NULL,
+    disease_id   INT NOT NULL,
+    treatment_details VARCHAR(1000),
+    treatment_start_date DATE,
+    treatment_end_date DATE,
+
+    CONSTRAINT fk_medicine_treatment
+        FOREIGN KEY (medicine_id)
+        REFERENCES medicine (medicine_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_disease_treatment
+        FOREIGN KEY (disease_id)
+        REFERENCES disease (disease_id)
+        ON DELETE CASCADE
+);
+
+-- 9. Indication
+CREATE TABLE IF NOT EXISTS indication (
+    medicine_id          INT   NOT NULL,
+    disease_id           INT   NOT NULL,
+    indication_date      DATE,
+    effectiveness_percent DOUBLE PRECISION,
+
+    CONSTRAINT pk_indication_medicine_disease
+        PRIMARY KEY (medicine_id, disease_id),
+    CONSTRAINT fk_disease_indication
+        FOREIGN KEY (disease_id)
+        REFERENCES disease (disease_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_medicine_indication
+        FOREIGN KEY (medicine_id)
+        REFERENCES medicine (medicine_id)
+        ON DELETE CASCADE
+);
+
+-- 10. Race Disease Propensity
+CREATE TABLE IF NOT EXISTS race_disease_propensity (
+    race_code        CHAR(5)  NOT NULL,
+    disease_id       INT      NOT NULL,
+    propensity_value INT      NOT NULL,
+
+    CONSTRAINT pk_race_disease_propensity
+        PRIMARY KEY (race_code, disease_id),
+    CONSTRAINT fk_disease_race_disease_propensity
+        FOREIGN KEY (disease_id)
+        REFERENCES disease (disease_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_race_race_disease_propensity
+        FOREIGN KEY (race_code)
+        REFERENCES race (race_code)
+        ON DELETE CASCADE
+);
+
+-- 11. Optional Reference Table from the Data Dictionary: public.tb
+CREATE TABLE IF NOT EXISTS public.tb (
+    country VARCHAR,
+    year    INT,
+    sex     VARCHAR,
+    child   INT,
+    adult   INT,
+    elderly INT
+);
